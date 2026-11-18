@@ -444,6 +444,10 @@ class utemplate_apply extends utemplate_base
         if ($this->action == SURVEYPRO_EXPORTUTEMPLATE) {
             require_capability('mod/surveypro:downloadusertemplates', $this->context);
         }
+        if (!empty($this->utemplateid)) {
+            // Capabilities are already checked by the actions above or by the caller: here only reachability matters.
+            $this->assert_utemplate_accessible($this->utemplateid);
+        }
     }
 
     /**

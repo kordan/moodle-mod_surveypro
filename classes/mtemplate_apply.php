@@ -55,7 +55,56 @@ class mtemplate_apply extends mtemplate_base
      * @return void
      */
     public function set_mastertemplate($mastertemplate) {
-        $this->mastertemplate = $mastertemplate;
+        $this->mastertemplate = $this->get_validated_mtemplate_name($mastertemplate);
+    }
+
+    /**
+     * Is $templatename the name of an enabled master template plugin?
+     *
+     * @param mixed $templatename
+     * @return bool
+     */
+    public function is_valid_mtemplate($templatename) {
+        if (!is_string($templatename) || $templatename === '') {
+            return false;
+        }
+
+        return array_key_exists($templatename, $this->get_mtemplates());
+    }
+
+    /**
+     * Clean $templatename and verify it is an enabled master template plugin.
+     *
+     * @param mixed $templatename
+     * @return string The cleaned name of the master template
+     */
+    protected function get_validated_mtemplate_name($templatename) {
+        $templatename = clean_param($templatename, PARAM_PLUGIN);
+        if (!$this->is_valid_mtemplate($templatename)) {
+            throw new \moodle_exception('invalidrequest', 'error');
+        }
+
+        return $templatename;
+    }
+
+    /**
+     * Get the absolute path of the template.xml file of a master template.
+     *
+     * The name is validated against the list of enabled master template plugins, so the path
+     * can only point to the directory of an installed surveyprotemplate plugin.
+     *
+     * @param string $templatename
+     * @return string Absolute path to template.xml
+     */
+    protected function get_validated_mtemplate_path($templatename) {
+        $templatename = $this->get_validated_mtemplate_name($templatename);
+
+        $plugindir = \core_component::get_plugin_directory('surveyprotemplate', $templatename);
+        if (empty($plugindir) || !is_readable($plugindir . '/template.xml')) {
+            throw new \moodle_exception('invalidrequest', 'error');
+        }
+
+        return $plugindir . '/template.xml';
     }
 
     // MARK get.
@@ -87,9 +136,7 @@ class mtemplate_apply extends mtemplate_base
      * @return void
      */
     public function lastminute_template_check() {
-        global $CFG;
-
-        $templatepath = $CFG->dirroot . '/mod/surveypro/template/' . $this->mastertemplate . '/template.xml';
+        $templatepath = $this->get_validated_mtemplate_path($this->mastertemplate);
         $xml = file_get_contents($templatepath);
 
         $this->validate_xml($xml);
@@ -101,7 +148,9 @@ class mtemplate_apply extends mtemplate_base
      * @return void
      */
     public function add_items_from_template() {
-        global $CFG, $DB;
+        global $DB;
+
+        $this->templatename = $this->get_validated_mtemplate_name($this->templatename);
 
         // Create the class to apply mastertemplate settings.
         $classname = 'surveyprotemplate_' . $this->templatename . '\template';
@@ -109,7 +158,7 @@ class mtemplate_apply extends mtemplate_base
 
         $fs = get_file_storage();
 
-        $templatepath = $CFG->dirroot . '/mod/surveypro/template/' . $this->templatename . '/template.xml';
+        $templatepath = $this->get_validated_mtemplate_path($this->templatename);
         $templatecontent = file_get_contents($templatepath);
 
         $simplexml = new \SimpleXMLElement($templatecontent);
@@ -275,7 +324,8 @@ class mtemplate_apply extends mtemplate_base
         $utilitylayoutman->delete_items($whereparams);
         // End of: delete all existing items.
 
-        $this->templatename = $this->formdata->mastertemplate;
+        // Re-validate: formdata must not bypass the allowlist applied by set_mastertemplate().
+        $this->templatename = $this->get_validated_mtemplate_name($this->formdata->mastertemplate);
 
         $record = new \stdClass();
         $record->id = $this->surveypro->id;

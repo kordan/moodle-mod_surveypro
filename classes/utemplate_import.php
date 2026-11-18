@@ -85,7 +85,11 @@ class utemplate_import extends utemplate_base
      */
     public function upload_utemplate() {
         $templateoptions = $this->get_filemanager_options();
-        $contextid = $this->formdata->sharinglevel;
+        $writablecontexts = $this->get_sharingcontexts(true, 'mod/surveypro:importusertemplates');
+        $contextid = (int)$this->formdata->sharinglevel;
+        if (!array_key_exists($contextid, $writablecontexts)) {
+            throw new \moodle_exception('incorrectaccessdetected', 'mod_surveypro');
+        }
         $fs = get_file_storage();
 
         // Look at what is already on board.
@@ -97,6 +101,7 @@ class utemplate_import extends utemplate_base
         }
 
         // Add current files.
+        $createdfile = null;
         $fieldname = 'importfile';
         if ($draftitemid = $this->formdata->{$fieldname . '_filemanager'}) {
             if (isset($templateoptions['return_types']) && !($templateoptions['return_types'] & FILE_REFERENCE)) {
@@ -147,7 +152,7 @@ class utemplate_import extends utemplate_base
                     }
                 }
 
-                $fs->create_file_from_storedfile($filerecord, $file);
+                $createdfile = $fs->create_file_from_storedfile($filerecord, $file);
             }
         }
 
@@ -161,7 +166,10 @@ class utemplate_import extends utemplate_base
             }
         }
 
-        $this->utemplateid = $file->get_id();
+        if (!empty($createdfile)) {
+            // Use the template just created, not the last file of the temporary area.
+            $this->utemplateid = $createdfile->get_id();
+        }
     }
 
     /**
