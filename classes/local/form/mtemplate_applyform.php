@@ -96,7 +96,12 @@ class mtemplate_applyform extends \moodleform
 
         $errors = parent::validation($data, $files);
 
-        $templatename = $data['mastertemplate'];
+        $templatename = clean_param($data['mastertemplate'] ?? '', PARAM_PLUGIN);
+        if (!$applyman->is_valid_mtemplate($templatename)) {
+            $errors['mastertemplate'] = get_string('invalidrequest', 'error');
+            return $errors;
+        }
+
         $templatepath = $CFG->dirroot . '/mod/surveypro/template/' . $templatename . '/template.xml';
         $xml = file_get_contents($templatepath);
 
